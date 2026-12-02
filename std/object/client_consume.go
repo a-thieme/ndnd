@@ -137,6 +137,7 @@ func (c *Client) fetchMetadata(
 				Callback: func(valid bool, err error) {
 					// validate with trust config
 					if !valid {
+						c.validationRejected(args.RawData)
 						callback(nil, fmt.Errorf("%w: validate metadata failed: %w", ndn.ErrSecurity, err))
 						return
 					}
@@ -191,6 +192,7 @@ func (c *Client) fetchDataByPrefix(
 				IgnoreValidity: optional.Some(ignoreValidity),
 				Callback: func(valid bool, err error) {
 					if !valid {
+						c.validationRejected(args.RawData)
 						callback(nil, fmt.Errorf("%w: validate by prefix failed: %w", ndn.ErrSecurity, err))
 						return
 					}

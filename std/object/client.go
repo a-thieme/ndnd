@@ -32,6 +32,16 @@ type Client struct {
 	preferLocalRouting bool
 	routerSetupMu      sync.Mutex
 	routerFaceID       optional.Optional[uint64]
+
+	// OnValidationRejected, if set before use, receives the raw wire of each
+	// fetched or command Data packet this client rejects on validation.
+	OnValidationRejected func(raw enc.Wire)
+}
+
+func (c *Client) validationRejected(raw enc.Wire) {
+	if c.OnValidationRejected != nil {
+		c.OnValidationRejected(raw)
+	}
 }
 
 // Create a new client with given engine and store

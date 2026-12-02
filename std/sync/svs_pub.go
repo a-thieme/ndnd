@@ -20,6 +20,8 @@ type SvsPub struct {
 	IsSnapshot bool
 	// State is the state after this publication is applied.
 	State enc.Wire
+	// Segment0 is the validated wire of segment 0 of a fetched publication.
+	Segment0 []byte
 
 	// subcribers is the list of subscribers.
 	subcribers []func(SvsPub)

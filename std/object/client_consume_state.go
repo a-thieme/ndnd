@@ -31,6 +31,9 @@ type ConsumeState struct {
 
 	// segment count from final block id (-1 if unknown)
 	segCnt int
+
+	// validated wire of segment 0
+	segment0 []byte
 }
 
 // FetchWindow holds the state of the fetching window
@@ -78,6 +81,11 @@ func (a *ConsumeState) Content() enc.Wire {
 
 	a.wnd.Valid = a.wnd.Fetching
 	return wire
+}
+
+// Segment0 returns the validated wire of segment 0, or nil if not fetched.
+func (a *ConsumeState) Segment0() []byte {
+	return a.segment0
 }
 
 // get the progress counter

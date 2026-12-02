@@ -170,13 +170,17 @@ func (s *SvsALO) consumeObject(node enc.Name, boot uint64, seq uint64) {
 
 			// Store the content for in-order delivery
 			// The size of this map is upper bounded
-			entry.PendingPubs[seq] = SvsPub{
+			pub := SvsPub{
 				Publisher: node,
 				Content:   status.Content(),
 				DataName:  status.Name(),
 				BootTime:  boot,
 				SeqNum:    seq,
 			}
+			if s0, ok := status.(interface{ Segment0() []byte }); ok {
+				pub.Segment0 = s0.Segment0()
+			}
+			entry.PendingPubs[seq] = pub
 
 			for {
 				// Check if the next seq is available

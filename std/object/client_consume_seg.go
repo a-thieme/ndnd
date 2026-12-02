@@ -291,6 +291,7 @@ func (s *rrSegFetcher) handleData(args ndn.ExpressCallbackArgs, state *ConsumeSt
 		IgnoreValidity: state.args.IgnoreValidity,
 		Callback: func(valid bool, err error) {
 			if !valid {
+				s.client.validationRejected(args.RawData)
 				state.finalizeError(fmt.Errorf("%w: validate seg failed: %w", ndn.ErrSecurity, err))
 			} else {
 				s.handleValidatedData(args, state)
@@ -343,6 +344,11 @@ func (s *rrSegFetcher) handleValidatedData(args ndn.ExpressCallbackArgs, state *
 	if segNum >= state.segCnt || segNum < 0 {
 		state.finalizeError(fmt.Errorf("%w: invalid segment number=%d", ndn.ErrProtocol, segNum))
 		return
+	}
+
+	// keep segment 0 for consumers that need the original packet
+	if segNum == 0 {
+		state.segment0 = args.RawData.Join()
 	}
 
 	// copy the data into the buffer
