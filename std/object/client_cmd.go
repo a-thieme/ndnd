@@ -56,9 +56,6 @@ func (c *Client) AttachCommandHandlerExt(
 				if signer == nil {
 					err = fmt.Errorf("no signer found for command: %s", resName)
 					log.Error(c, err.Error())
-					if c.OnReplyFailed != nil {
-						c.OnReplyFailed(cmdWire)
-					}
 					return err
 				}
 
@@ -67,9 +64,6 @@ func (c *Client) AttachCommandHandlerExt(
 				if err != nil {
 					err = fmt.Errorf("failed to make command response data: %w", err)
 					log.Error(c, err.Error())
-					if c.OnReplyFailed != nil {
-						c.OnReplyFailed(cmdWire)
-					}
 					return err
 				}
 

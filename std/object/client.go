@@ -36,9 +36,6 @@ type Client struct {
 	// OnValidationRejected, if set before use, receives the raw wire of each
 	// fetched or command Data packet this client rejects on validation.
 	OnValidationRejected func(raw enc.Wire)
-	// OnReplyFailed, if set before use, receives the command Data whose
-	// reply could not be constructed or signed.
-	OnReplyFailed func(cmd enc.Wire)
 }
 
 func (c *Client) validationRejected(raw enc.Wire) {
