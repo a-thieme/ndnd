@@ -295,6 +295,9 @@ func (s *rrSegFetcher) handleData(args ndn.ExpressCallbackArgs, state *ConsumeSt
 			} else {
 				s.handleValidatedData(args, state)
 			}
+			// validation is async when the signer cert isn't cached yet, and by
+			// then handleResult's check() has already run and found nothing
+			s.check()
 		},
 	})
 }
