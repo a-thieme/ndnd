@@ -44,7 +44,7 @@ file as both the signer key and the CSR.`,
 	}
 	cmd.Flags().StringVar(&t.Start, "start", "now", "Validity start time in YYYYMMDDhhmmss format")
 	cmd.Flags().StringVar(&t.End, "end", "now + 1 year", "Validity end time in YYYYMMDDhhmmss format")
-	cmd.Flags().StringVar(&t.Info, "info", "", "Certificate description as \"KEY VALUE\" (key is up to the first space, value is the rest)")
+	cmd.Flags().StringVar(&t.Info, "info", "", "Certificate description in \"KEY VALUE\" format")
 	cmd.Flags().StringVar(&t.Issuer, "issuer", "NA", "Issuer ID to be included in the certificate name")
 	root.AddCommand(cmd)
 }
