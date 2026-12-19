@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"time"
 
 	enc "github.com/named-data/ndnd/std/encoding"
@@ -43,9 +44,26 @@ file as both the signer key and the CSR.`,
 	}
 	cmd.Flags().StringVar(&t.Start, "start", "now", "Validity start time in YYYYMMDDhhmmss format")
 	cmd.Flags().StringVar(&t.End, "end", "now + 1 year", "Validity end time in YYYYMMDDhhmmss format")
-	cmd.Flags().StringVar(&t.Info, "info", "", "Additional info to be included in the certificate")
+	cmd.Flags().StringVar(&t.Info, "info", "", "Certificate description as \"KEY VALUE\" (key is the first word, value is the rest)")
 	cmd.Flags().StringVar(&t.Issuer, "issuer", "NA", "Issuer ID to be included in the certificate name")
 	root.AddCommand(cmd)
+}
+
+// parseInfo parses the --info value into a certificate description.
+// The key is the first whitespace-delimited word; the value is the
+// remainder (which may contain spaces). An empty string means no description.
+func parseInfo(info string) (map[string]string, error) {
+	if info == "" {
+		return nil, nil
+	}
+	fields := strings.Fields(info)
+	if len(fields) < 2 {
+		return nil, fmt.Errorf("expected \"KEY VALUE\", got %q", info)
+	}
+	trimmed := strings.TrimSpace(info)
+	key := fields[0]
+	value := strings.TrimSpace(strings.TrimPrefix(trimmed, key))
+	return map[string]string{key: value}, nil
 }
 
 // (AI GENERATED DESCRIPTION): Signs a CSR read from standard input with a single key file and outputs the resulting PEM‑encoded certificate.
@@ -107,13 +125,19 @@ func (t *ToolSignCert) signCert(_ *cobra.Command, args []string) {
 		}
 	}
 
-	// TODO: set description
+	description, err := parseInfo(t.Info)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Invalid --info: %s\n", err)
+		os.Exit(1)
+	}
+
 	certWire, err := security.SignCert(security.SignCertArgs{
-		Signer:    signer,
-		Data:      csr,
-		IssuerId:  enc.NewGenericComponent(t.Issuer),
-		NotBefore: notBefore,
-		NotAfter:  notAfter,
+		Signer:      signer,
+		Data:        csr,
+		IssuerId:    enc.NewGenericComponent(t.Issuer),
+		NotBefore:   notBefore,
+		NotAfter:    notAfter,
+		Description: description,
 	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to sign certificate: %s\n", err)

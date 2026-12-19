@@ -58,7 +58,6 @@ func SignCert(args SignCertArgs) (enc.Wire, error) {
 		return nil, err
 	}
 
-	// TODO: set description
 	// Create certificate data
 	cfg := &ndn.DataConfig{
 		ContentType:  optional.Some(ndn.ContentTypeKey),
@@ -66,6 +65,7 @@ func SignCert(args SignCertArgs) (enc.Wire, error) {
 		SigNotBefore: optional.Some(args.NotBefore),
 		SigNotAfter:  optional.Some(args.NotAfter),
 		SigTime:      optional.Some(time.Duration(time.Now().UnixMilli()) * time.Millisecond),
+		Description:  args.Description,
 		CrossSchema:  args.CrossSchema,
 	}
 	signer := sig.AsContextSigner(args.Signer)

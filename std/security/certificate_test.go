@@ -1,8 +1,12 @@
 package security_test
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/x509"
 	"encoding/base64"
 	"testing"
+	"time"
 
 	enc "github.com/named-data/ndnd/std/encoding"
 	"github.com/named-data/ndnd/std/ndn"
@@ -209,4 +213,135 @@ func TestAppendCertList(t *testing.T) {
 	decoded, err = sec.DecodeCertList(wire2)
 	require.NoError(t, err)
 	require.Equal(t, []enc.Name{n1, n2}, decoded)
+}
+
+// readTLV reads one TLV (single- or multi-octet type/length) from b.
+func readTLV(t *testing.T, b []byte) (typ uint64, val []byte, rest []byte) {
+	num := func() uint64 {
+		require.NotEmpty(t, b)
+		first := b[0]
+		b = b[1:]
+		if first < 253 {
+			return uint64(first)
+		}
+		n := map[byte]int{253: 2, 254: 4, 255: 8}[first]
+		require.GreaterOrEqual(t, len(b), n)
+		var v uint64
+		for _, c := range b[:n] {
+			v = v<<8 | uint64(c)
+		}
+		b = b[n:]
+		return v
+	}
+	typ = num()
+	l := num()
+	require.GreaterOrEqual(t, uint64(len(b)), l)
+	return typ, b[:l], b[l:]
+}
+
+// signedP384Cert makes a throwaway self-signed P-384 certificate.
+func signedP384Cert(t *testing.T, desc map[string]string) (wire []byte, sk ndn.Signer, start, end time.Time) {
+	name := tu.NoErr(enc.NameFromStr("/throwaway/root"))
+	sk = tu.NoErr(signer.KeygenEcc(sec.MakeKeyName(name), elliptic.P384()))
+	start = time.Now().Add(-time.Minute)
+	end = start.AddDate(1, 0, 0)
+	w, err := sec.SelfSign(sec.SignCertArgs{
+		Signer:      sk,
+		IssuerId:    ISSUER,
+		NotBefore:   start,
+		NotAfter:    end,
+		Description: desc,
+	})
+	require.NoError(t, err)
+	return w.Join(), sk, start, end
+}
+
+// sigInfoChildTypes returns the child TLV types of SignatureInfo in wire order.
+func sigInfoChildTypes(t *testing.T, wire []byte) (types []uint64) {
+	typ, body, _ := readTLV(t, wire)
+	require.Equal(t, uint64(0x06), typ)
+	for len(body) > 0 {
+		var v []byte
+		typ, v, body = readTLV(t, body)
+		if typ == 0x16 {
+			for len(v) > 0 {
+				var ct uint64
+				ct, _, v = readTLV(t, v)
+				types = append(types, ct)
+			}
+			return types
+		}
+	}
+	t.Fatal("no SignatureInfo")
+	return nil
+}
+
+func TestSelfSignP384Description(t *testing.T) {
+	tu.SetT(t)
+	before := time.Now().UnixMilli()
+	wire, _, start, end := signedP384Cert(t, map[string]string{"Org": "Example Testbed Root"})
+	after := time.Now().UnixMilli()
+
+	// Exact SignatureInfo child order: type, KeyLocator, SignatureTime,
+	// ValidityPeriod, AdditionalDescription
+	require.Equal(t, []uint64{27, 28, 40, 253, 258}, sigInfoChildTypes(t, wire))
+
+	cert, covered, err := spec_2022.Spec{}.ReadData(enc.NewBufferView(wire))
+	require.NoError(t, err)
+
+	// Millisecond signing time within the generation window
+	sigTime := cert.(*spec_2022.Data).SigTime()
+	require.NotNil(t, sigTime)
+	require.GreaterOrEqual(t, sigTime.UnixMilli(), before)
+	require.LessOrEqual(t, sigTime.UnixMilli(), after)
+	raw := cert.(*spec_2022.Data).SignatureInfo.SignatureTime.Unwrap()
+	require.Equal(t, time.Duration(0), raw%time.Millisecond)
+
+	// Validity
+	nb, na := cert.Signature().Validity()
+	require.Equal(t, start.UTC().Truncate(time.Second), nb.Unwrap())
+	require.Equal(t, end.UTC().Truncate(time.Second), na.Unwrap())
+
+	// Description
+	desc := cert.(*spec_2022.Data).SignatureInfo.AdditionalDescription
+	require.NotNil(t, desc)
+	require.Len(t, desc.DescriptionEntries, 1)
+	require.Equal(t, "Org", desc.DescriptionEntries[0].DescriptionKey)
+	require.Equal(t, "Example Testbed Root", desc.DescriptionEntries[0].DescriptionValue)
+
+	// P-384 SPKI
+	pk, err := x509.ParsePKIXPublicKey(cert.Content().Join())
+	require.NoError(t, err)
+	ec, ok := pk.(*ecdsa.PublicKey)
+	require.True(t, ok)
+	require.Equal(t, elliptic.P384(), ec.Curve)
+
+	// Self-signature verifies
+	require.Equal(t, ndn.SignatureSha256WithEcdsa, cert.Signature().SigType())
+	ok, err = signer.ValidateData(cert, covered, cert)
+	require.NoError(t, err)
+	require.True(t, ok)
+}
+
+func TestSelfSignNoDescription(t *testing.T) {
+	tu.SetT(t)
+	for _, desc := range []map[string]string{nil, {}} {
+		wire, _, _, _ := signedP384Cert(t, desc)
+		require.Equal(t, []uint64{27, 28, 40, 253}, sigInfoChildTypes(t, wire))
+		cert, _, err := spec_2022.Spec{}.ReadData(enc.NewBufferView(wire))
+		require.NoError(t, err)
+		require.Nil(t, cert.(*spec_2022.Data).SignatureInfo.AdditionalDescription)
+	}
+}
+
+func TestSignCertDescriptionDeterministicOrder(t *testing.T) {
+	tu.SetT(t)
+	wire, _, _, _ := signedP384Cert(t, map[string]string{"b": "2", "c": "3", "a": "1"})
+	cert, _, err := spec_2022.Spec{}.ReadData(enc.NewBufferView(wire))
+	require.NoError(t, err)
+	var keys []string
+	for _, e := range cert.(*spec_2022.Data).SignatureInfo.AdditionalDescription.DescriptionEntries {
+		keys = append(keys, e.DescriptionKey)
+	}
+	require.Equal(t, []string{"a", "b", "c"}, keys)
 }

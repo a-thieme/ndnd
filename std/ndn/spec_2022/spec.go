@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"errors"
+	"sort"
 	"time"
 
 	enc "github.com/named-data/ndnd/std/encoding"
@@ -310,6 +311,22 @@ func (Spec) MakeData(name enc.Name, config *ndn.DataConfig, content enc.Wire, si
 				NotBefore: config.SigNotBefore.Unwrap().UTC().Format(TimeFmt),
 				NotAfter:  config.SigNotAfter.Unwrap().UTC().Format(TimeFmt),
 			}
+		}
+
+		if len(config.Description) > 0 {
+			keys := make([]string, 0, len(config.Description))
+			for k := range config.Description {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			desc := &CertAdditionalDescription{}
+			for _, k := range keys {
+				desc.DescriptionEntries = append(desc.DescriptionEntries, &CertDescriptionEntry{
+					DescriptionKey:   k,
+					DescriptionValue: config.Description[k],
+				})
+			}
+			data.SignatureInfo.AdditionalDescription = desc
 		}
 	}
 
