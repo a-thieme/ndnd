@@ -100,8 +100,8 @@ type DataConfig struct {
 	// Signature time, used to determine time the packet was signed
 	SigTime optional.Optional[time.Duration]
 
-	// Certificate description key/value pairs, encoded as AdditionalDescription
-	// with entries sorted by key. Omitted when empty.
+	// Certificate description key/value pairs, encoded as AdditionalDescription.
+	// Omitted when empty.
 	Description map[string]string
 
 	// Cross Schema attachment
