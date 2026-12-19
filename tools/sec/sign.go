@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"time"
 
 	enc "github.com/named-data/ndnd/std/encoding"
@@ -43,7 +44,7 @@ file as both the signer key and the CSR.`,
 	}
 	cmd.Flags().StringVar(&t.Start, "start", "now", "Validity start time in YYYYMMDDhhmmss format")
 	cmd.Flags().StringVar(&t.End, "end", "now + 1 year", "Validity end time in YYYYMMDDhhmmss format")
-	cmd.Flags().StringVar(&t.Info, "info", "", "Additional info to be included in the certificate")
+	cmd.Flags().StringVar(&t.Info, "info", "", "Certificate description in \"KEY VALUE\" format")
 	cmd.Flags().StringVar(&t.Issuer, "issuer", "NA", "Issuer ID to be included in the certificate name")
 	root.AddCommand(cmd)
 }
@@ -107,13 +108,23 @@ func (t *ToolSignCert) signCert(_ *cobra.Command, args []string) {
 		}
 	}
 
-	// TODO: set description
+	var description map[string]string
+	if t.Info != "" {
+		key, value, ok := strings.Cut(t.Info, " ")
+		if !ok || key == "" || value == "" {
+			fmt.Fprintf(os.Stderr, "Invalid --info: expected \"KEY VALUE\", got %q\n", t.Info)
+			os.Exit(1)
+		}
+		description = map[string]string{key: value}
+	}
+
 	certWire, err := security.SignCert(security.SignCertArgs{
-		Signer:    signer,
-		Data:      csr,
-		IssuerId:  enc.NewGenericComponent(t.Issuer),
-		NotBefore: notBefore,
-		NotAfter:  notAfter,
+		Signer:      signer,
+		Data:        csr,
+		IssuerId:    enc.NewGenericComponent(t.Issuer),
+		NotBefore:   notBefore,
+		NotAfter:    notAfter,
+		Description: description,
 	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to sign certificate: %s\n", err)

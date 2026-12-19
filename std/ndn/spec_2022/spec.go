@@ -311,6 +311,17 @@ func (Spec) MakeData(name enc.Name, config *ndn.DataConfig, content enc.Wire, si
 				NotAfter:  config.SigNotAfter.Unwrap().UTC().Format(TimeFmt),
 			}
 		}
+
+		if len(config.Description) > 0 {
+			desc := &CertAdditionalDescription{}
+			for k, v := range config.Description {
+				desc.DescriptionEntries = append(desc.DescriptionEntries, &CertDescriptionEntry{
+					DescriptionKey:   k,
+					DescriptionValue: v,
+				})
+			}
+			data.SignatureInfo.AdditionalDescription = desc
+		}
 	}
 
 	// Encode packet.

@@ -34,6 +34,9 @@ ndnd sec sign-cert --issuer ALICE alice.key < bob.key > bob1.cert
 # Create a certificate with a defined validity period
 ndnd sec sign-cert --issuer ALICE --start 20150101000000 --end 20350101000000 alice.key < bob.key > bob2.cert
 
+# Add a description entry: the text before the first space is the key, the rest is the value
+ndnd sec sign-cert --info "Org Example Testbed Root" alice.key < alice.key > alice-info.cert
+
 # Re-sign the public key in a certificate (or CSR) with a provided key
 ndnd sec keygen /ndn/carol ed25519 > carol.key
 ndnd sec sign-cert --issuer CAROL carol.key < bob1.cert > bob3.cert
